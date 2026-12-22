@@ -1,0 +1,22 @@
+{
+  "settings": {
+    "appearance": {
+      "label": "Widget appearance",
+      "description": "Show only the reactor, or surround it with a desktop dashboard. Only the reactor ever rises above apps.",
+      "icon": "Icon only",
+      "full": "Desktop dashboard"
+    },
+    "icon_size": {
+      "label": "Icon size",
+      "description": "Size of the animated central reactor in logical pixels."
+    },
+    "dashboard_visible": {
+      "label": "Show desktop dashboard",
+      "description": "Show usage, conversations, notifications and controls behind app windows. Requires Desktop dashboard appearance."
+    },
+    "notification_previews": {
+      "label": "Notification text previews",
+      "description": "Show live notification titles and message previews on the desktop. Turn off to show application names only. Notifications never go to AI."
+    }
+  }
+}

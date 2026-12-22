@@ -1,0 +1,191 @@
+id = "eugene/jarvis"
+name = "J.A.R.V.I.S"
+version = "1.9.0"
+plugin_api = 55
+author = "eugene"
+icon = "cpu"
+description = "Your voice-powered desktop assistant, with a live arc reactor and connected AI accounts."
+tags = ["assistant", "voice", "ai", "desktop"]
+dependencies = ["python3", "pw-record", "pw-play", "busctl"]
+
+[[setting]]
+key = "appearance"
+type = "select"
+label_key = "settings.appearance.label"
+description_key = "settings.appearance.description"
+default = "full"
+options = [
+  { value = "icon", label_key = "settings.appearance.icon" },
+  { value = "full", label_key = "settings.appearance.full" }
+]
+
+[[setting]]
+key = "icon_size"
+type = "int"
+label_key = "settings.icon_size.label"
+description_key = "settings.icon_size.description"
+default = 320
+min = 120
+max = 480
+step = 10
+
+[[setting]]
+key = "dashboard_visible"
+type = "bool"
+label_key = "settings.dashboard_visible.label"
+description_key = "settings.dashboard_visible.description"
+default = true
+
+[[setting]]
+key = "notification_previews"
+type = "bool"
+label_key = "settings.notification_previews.label"
+description_key = "settings.notification_previews.description"
+default = true
+
+[[service]]
+id = "bridge"
+entry = "service.luau"
+
+[[desktop_widget]]
+id = "desktop"
+entry = "desktop.luau"
+
+[[layer]]
+id = "hud"
+entry = "layer.luau"
+layer = "bottom"
+anchors = []
+width = 320
+height = 320
+margins = { top = 0, right = 0, bottom = 0, left = 0 }
+exclusive_zone = 0
+keyboard = "none"
+click_through = false
+output = "focused"
+visible = false
+
+[[layer]]
+id = "dashboard-backdrop"
+entry = "dashboard-backdrop.luau"
+layer = "bottom"
+anchors = ["top", "left"]
+width = 1364
+height = 856
+exclusive_zone = -1
+keyboard = "none"
+click_through = true
+output = "focused"
+visible = false
+
+[[layer]]
+id = "dashboard-header"
+entry = "dashboard-header.luau"
+layer = "bottom"
+anchors = ["top", "left"]
+width = 1340
+height = 52
+exclusive_zone = -1
+keyboard = "none"
+output = "focused"
+visible = false
+
+[[layer]]
+id = "dashboard-greeting"
+entry = "dashboard-greeting.luau"
+layer = "bottom"
+anchors = ["top", "left"]
+width = 600
+height = 72
+exclusive_zone = -1
+keyboard = "none"
+output = "focused"
+visible = false
+
+[[layer]]
+id = "dashboard-history"
+entry = "dashboard-history.luau"
+layer = "bottom"
+anchors = []
+width = 400
+height = 500
+exclusive_zone = 0
+keyboard = "none"
+output = "focused"
+visible = false
+
+[[layer]]
+id = "dashboard-status"
+entry = "dashboard-status.luau"
+layer = "bottom"
+anchors = []
+width = 400
+height = 500
+exclusive_zone = 0
+keyboard = "none"
+output = "focused"
+visible = false
+
+[[layer]]
+id = "dashboard-controls"
+entry = "dashboard-controls.luau"
+layer = "bottom"
+anchors = []
+width = 1220
+height = 140
+exclusive_zone = 0
+keyboard = "none"
+output = "focused"
+visible = false
+
+[[layer]]
+id = "dashboard-globe"
+entry = "dashboard-globe.luau"
+layer = "bottom"
+anchors = ["top", "left"]
+width = 480
+height = 450
+exclusive_zone = -1
+keyboard = "none"
+output = "focused"
+visible = false
+
+[[panel]]
+id = "chat"
+entry = "panel.luau"
+width = 580
+height = 660
+placement = "floating"
+position = "center"
+keyboard_focus = "exclusive"
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+[[panel]]
+id = "history"
+entry = "history.luau"
+width = 540
+height = 620
+placement = "floating"
+position = "center"
+keyboard_focus = "exclusive"
+
+[[panel]]
+id = "settings"
+entry = "settings.luau"
+width = 600
+height = 700
+placement = "floating"
+position = "center"
+keyboard_focus = "exclusive"
+
+[[panel]]
+id = "messaging"
+entry = "messaging.luau"
+width = 640
+height = 740
+placement = "floating"
+position = "center"
+keyboard_focus = "exclusive"

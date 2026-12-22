@@ -1,0 +1,19 @@
+[Unit]
+Description=J.A.R.V.I.S voice assistant for Noctalia
+After=graphical-session.target pipewire.service
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/noctalia-jarvis/venv/bin/python %h/.local/share/noctalia/plugins/jarvis/backend.py serve
+WorkingDirectory=%h/.local/share/noctalia/plugins/jarvis
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=8
+KillMode=control-group
+
+[Install]
+WantedBy=graphical-session.target
