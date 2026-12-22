@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Fresh, unprivileged Noctalia JARVIS install."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+ROOT = Path(__file__).resolve().parent
+HOME = Path.home()
+DATA = HOME / ".local/share/noctalia-jarvis"
+PLUGIN = HOME / ".local/share/noctalia/plugins/jarvis"
+CLI = HOME / ".local/bin/jarvis"
+UNIT = HOME / ".config/systemd/user/noctalia-jarvis.service"
+VOSK = "vosk-model-small-en-us-0.15"
+WHISPER = "https://huggingface.co/Systran/faster-whisper-small.en/resolve/d1d751a5f8271d482d14ca55d9e2deeebbae577f/"
+KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/"
+PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/northern_english_male/medium/"
+
+
+def run(*args):
+    subprocess.run(args, check=True, cwd=ROOT)
+
+
+def preflight():
+    if os.geteuid() == 0 or not sys.platform.startswith("linux"):
+        sys.exit("Run as your normal Linux desktop user.")
+    commands = "noctalia python3 pw-record pw-play ffmpeg busctl systemctl curl".split()
+    missing = [cmd for cmd in commands if not shutil.which(cmd)]
+    if not (shutil.which("uv") or shutil.which("python3.12")):
+        missing.append("uv or Python 3.12 with venv")
+    if missing:
+        sys.exit("Install these prerequisites first: " + ", ".join(missing))
+    run(
+        "systemctl", "--user", "show", "--property=Version")
+    if not any(map(shutil.which, ["codex", "gemini", "claude"])):
+        print("AI chat requires a provider CLI. Install one and sign in after setup.")
+
+
+def download(url, target):
+    print("Fetching", target.name, flush=True)
+    run("curl", "-q", "-fsSL", "--proto", "=https", "--retry", "3",
+        "--connect-timeout", "25", "-o", target, url)
+
+
+def models(directory):
+    manifest = ROOT / "runtime/models.sha256"
+    with tempfile.TemporaryDirectory(dir=directory) as tmp:
+        archive = Path(tmp) / (VOSK + ".zip")
+        for line in manifest.read_text().splitlines():
+            digest, name = line.split()
+            target = directory / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                part = Path(tmp) / "part"
+                if name.startswith(VOSK + "/"):
+                    if not archive.exists():
+                        download("https://alphacephei.com/vosk/models/" + archive.name, archive)
+                    with zipfile.ZipFile(archive) as z, z.open(name) as src, part.open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                else:
+                    base = WHISPER if "/" in name else PIPER if name.startswith("en_GB") else KOKORO
+                    print(name, flush=True)
+                    download(base + target.name, part)
+                source = part
+            else:
+                source = target
+            with source.open("rb") as f:
+                checksum = hashlib.sha256()
+                for block in iter(lambda: f.read(1048576), b""):
+                    checksum.update(block)
+            if checksum.hexdigest() != digest:
+                sys.exit("Checksum mismatch; not installing " + name)
+            if source != target:
+                source.rename(target)
+
+
+def prepare():
+    env = DATA / "venv"
+    python = env / "bin/python"
+    req = ROOT / "runtime/requirements.txt"
+    if shutil.which("uv"):
+        if not python.exists():
+            run("uv", "venv", "--python", "3.12", env)
+        run("uv", "pip", "install", "--python", python, "-r", req)
+    else:
+        run("python3.12", "-m", "venv", env)
+        run(python, "-m", "pip", "install", "-r", req)
+    run(python, "-c", "import vosk, faster_whisper, kokoro_onnx, piper_tts")
+    directory = DATA / "models"
+    directory.mkdir(exist_ok=True)
+    models(directory)
+    for name in ("requirements.txt", "MODELS.md", "AI-CLI.md", "models.sha256"):
+        shutil.copyfile(ROOT / "runtime" / name, DATA / name)
+
+
+def deploy():
+    for path in (PLUGIN, CLI, UNIT):
+        path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(ROOT / "plugin", PLUGIN, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for src, dst in [(ROOT / "bin/jarvis", CLI), (ROOT / "systemd" / UNIT.name, UNIT)]:
+        with src.open("rb") as f, dst.open("xb") as out:
+            shutil.copyfileobj(f, out)
+    CLI.chmod(0o700)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="check prerequisites only")
+    args = parser.parse_args()
+    os.umask(0o077)
+    preflight()
+    if args.check:
+        print("Prerequisites found. Confirm Noctalia supports plugin API 55.")
+        return
+    marker = DATA / ".install-pending"
+    for path in (PLUGIN, CLI, UNIT, DATA):
+        if path == DATA and marker.is_file() and not path.is_symlink():
+            continue
+        if os.path.lexists(path):
+            sys.exit("Fresh installs only; refusing to overwrite " + str(path))
+    DATA.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    prepare()
+    deploy()
+    marker.unlink()
+    run("systemctl", "--user", "daemon-reload")
+    run("systemctl", "--user", "enable", "--now", UNIT.name)
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%s" % os.getuid()))
+    for _ in range(60):
+        if (runtime / "noctalia-jarvis/assistant.sock").is_socket():
+            run("systemctl", "--user", "is-active", UNIT.name)
+            print("Backend ready. Enable J.A.R.V.I.S in Noctalia Settings → Plugins, then sign in.")
+            return
+        time.sleep(0.5)
+    sys.exit("Installed but not ready. Check journalctl --user -u " + UNIT.name)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+        sys.exit("Setup stopped: " + str(error))
